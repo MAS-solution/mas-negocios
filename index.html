@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MAS Negocios</title>
+<link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+<header class="barra">
+  <div class="marca"><span class="marca-m">M</span><span class="marca-txt">MAS Negocios</span></div>
+  <nav class="menu" id="menu">
+    <a href="#vender" data-ruta="vender">Vender</a>
+    <a href="#productos" data-ruta="productos">Productos</a>
+    <a href="#ingreso" data-ruta="ingreso">Ingreso</a>
+    <a href="#sugerido" data-ruta="sugerido">Sugerido</a>
+    <a href="#caja" data-ruta="caja">Caja</a>
+    <a href="#ventas" data-ruta="ventas">Ventas</a>
+    <a href="#ajustes" data-ruta="ajustes">Ajustes</a>
+  </nav>
+  <span class="chip-caja" id="chip-caja"></span>
+</header>
+<main id="vista"></main>
+<div id="modal" class="modal-fondo" hidden><div class="modal" id="modal-caja"></div></div>
+<div id="aviso" class="aviso" hidden></div>
+<div id="imprimir"></div>
+<script src="app.js"></script>
+</body>
+</html>
