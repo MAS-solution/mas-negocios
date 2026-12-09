@@ -10,7 +10,7 @@ const SB_URL = 'https://mpfrcnrdlyjmrlxpttrb.supabase.co';
 const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1wZnJjbnJkbHlqbXJseHB0dHJiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5NjIxNzUsImV4cCI6MjExMDUzODE3NX0.SNBQTpLdnd_M5NxgrNO1xnwiaVbesR05tMqdLTvGX4Q';
 const GOOGLE_CLIENT_ID = '7581436825-3n7o2li1hdpf0uu1kaj341o4pl5rf6t4.apps.googleusercontent.com';
 const TERMINOS_V = '2026-12-09';
-const VERSION = '2026.12.09';
+const VERSION = '2026.12.09b';
 const CONTACTO = `<p class="contacto">Escribinos a <a href="mailto:soporte@mas-web.com.ar">soporte@mas-web.com.ar</a><br>o por WhatsApp al <a href="https://wa.me/5493513107481" target="_blank" rel="noopener">351 310-7481</a></p>`;
 const DIAS_SIN_INTERNET = 3;
 
@@ -225,14 +225,31 @@ function pintarEstado() {
 
 // ---------- búsquedas ----------
 const prodPorId = id => S.productos[POS.productos.get(id)];
-const prodPorCodigo = c => { c = String(c || '').trim(); return c ? S.productos.find(p => p.activo !== false && p.codigo === c) : null; };
+const prodPorCodigo = c => {
+  c = String(c || '').trim(); if (!c) return null;
+  const a = activos();
+  return a.find(p => p.codigo === c) || a.find(p => p.interno && String(p.interno).toLowerCase() === c.toLowerCase()) || null;
+};
+// código interno: el próximo número libre (1, 2, 3…), para los que no tienen código de barras o para tipearlo corto
+const siguienteInterno = () => 1 + S.productos.reduce((m, p) => (/^\d+$/.test(p.interno || '') ? Math.max(m, +p.interno) : m), 0);
+const codTxt = p => [p.interno ? '#' + p.interno : '', p.codigo || ''].filter(Boolean).join(' · ');
 const activos = () => S.productos.filter(p => p.activo !== false);
 const cajaAbierta = () => S.cajas.find(c => !c.cerrada && c.puesto === DISP.puesto) || null;
 const lista = campo => [...new Set(activos().map(p => (p[campo] || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
 function buscarProductos(texto, max = 8) {
   const t = normal(texto).split(/\s+/).filter(Boolean);
   if (!t.length) return [];
-  return activos().filter(p => { const h = normal(p.nombre + ' ' + p.codigo + ' ' + (p.proveedor || '') + ' ' + (p.rubro || '')); return t.every(x => h.includes(x)); }).slice(0, max);
+  const q = t.join(' ');
+  // orden: código exacto → nombre que empieza igual → alguna palabra que empieza igual → el resto (y alfabético)
+  const puntaje = p => {
+    const n = normal(p.nombre);
+    if (normal(String(p.interno || '')) === q || normal(p.codigo || '') === q) return 0;
+    if (n.startsWith(q)) return 1;
+    if (t.every(x => n.split(/\s+/).some(w => w.startsWith(x)))) return 2;
+    return 3;
+  };
+  return activos().filter(p => { const h = normal(p.nombre + ' ' + p.codigo + ' ' + (p.interno || '') + ' ' + (p.proveedor || '') + ' ' + (p.rubro || '')); return t.every(x => h.includes(x)); })
+    .map(p => [puntaje(p), p]).sort((x, y) => x[0] - y[0] || x[1].nombre.localeCompare(y[1].nombre)).slice(0, max).map(x => x[1]);
 }
 const sub = l => (l.importe != null ? r2(l.importe) : r2(l.cant * l.precio));
 const nroTicket = v => String(v.puesto || 1).padStart(4, '0') + '-' + String(v.numero).padStart(8, '0');
@@ -289,6 +306,39 @@ function render() {
 }
 function enfocarEscaner() { if (!$('#modal').hidden) return; const s = $('#scan'); if (s) s.focus(); }
 
+// Desplegable mientras se escribe en el buscador (#scan): flechas para moverse, Enter o clic para elegir.
+// Con el lector (solo números largos) no se abre, así no molesta.
+function activarDesplegable(elegir) {
+  const inp = $('#scan'); if (!inp || !inp.form) return;
+  const box = document.createElement('div'); box.className = 'desplegable'; box.hidden = true; inp.form.appendChild(box);
+  let items = [], sel = -1;
+  const ocultar = () => { box.hidden = true; items = []; sel = -1; };
+  const pintar = () => {
+    box.innerHTML = items.map((p, i) => `<div class="opcion${i === sel ? ' sel' : ''}" data-i="${i}">
+      <span><b>${esc(p.nombre)}</b> <span class="suave mono chico">${esc(codTxt(p))}</span>${p.porPrecio ? ' <span class="chip info">por importe</span>' : ''}</span>
+      <span class="mono">${plata(p.precio)}${p.unidad === 'kg' ? '/kg' : ''} <span class="suave">· stock ${cant(stk(p))}</span></span></div>`).join('');
+    box.hidden = !items.length;
+    const o = box.querySelector('.sel'); if (o) o.scrollIntoView({ block: 'nearest' });
+  };
+  const elegirItem = i => { const p = items[i]; if (!p) return; const { n, explicito } = leerCantidadYTexto(inp.value); inp.value = ''; ocultar(); elegir(p, n, explicito); };
+  inp.addEventListener('input', () => {
+    const { t } = leerCantidadYTexto(inp.value);
+    if (!t || /^\d{6,}$/.test(t)) return ocultar();
+    items = buscarProductos(t, 10);
+    sel = /[a-zñáéíóú]/i.test(t) ? 0 : -1;
+    pintar();
+  });
+  inp.addEventListener('keydown', e => {
+    if (box.hidden) return;
+    if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(items.length - 1, sel + 1); pintar(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, sel - 1); pintar(); }
+    else if (e.key === 'Escape') { e.preventDefault(); ocultar(); }
+    else if (e.key === 'Enter' && sel >= 0) { e.preventDefault(); elegirItem(sel); }
+  });
+  box.addEventListener('mousedown', e => { const o = e.target.closest('.opcion'); if (o) { e.preventDefault(); elegirItem(+o.dataset.i); } });
+  inp.addEventListener('blur', () => setTimeout(ocultar, 150));
+}
+
 // =====================================================================
 // VENDER
 // =====================================================================
@@ -314,12 +364,12 @@ VISTAS.vender = () => {
     </tr>`;
   }).reverse().join('');
   const res = resultadosVenta.length ? `<div class="resultados">${resultadosVenta.map(p => `
-      <button class="btn resultado" data-acc="agregarId" data-id="${esc(p.id)}"><span><b>${esc(p.nombre)}</b> <span class="suave mono">${esc(p.codigo)}</span>${p.porPrecio ? ' <span class="chip info">por importe</span>' : ''}</span><span class="mono">${plata(p.precio)}${p.unidad === 'kg' ? '/kg' : ''} · stock ${cant(stk(p))}</span></button>`).join('')}</div>` : '';
+      <button class="btn resultado" data-acc="agregarId" data-id="${esc(p.id)}"><span><b>${esc(p.nombre)}</b> <span class="suave mono">${esc(codTxt(p))}</span>${p.porPrecio ? ' <span class="chip info">por importe</span>' : ''}</span><span class="mono">${plata(p.precio)}${p.unidad === 'kg' ? '/kg' : ''} · stock ${cant(stk(p))}</span></button>`).join('')}</div>` : '';
   const c = cajaAbierta();
   return `<section class="vender">
     <div>
       <form class="escaner" data-form="escanear">
-        <input id="scan" autocomplete="off" placeholder="Pasá el lector o escribí código / nombre   (3*código = 3 unidades · 3000*salame = $3000)">
+        <input id="scan" autocomplete="off" placeholder="Pasá el lector o escribí código / nombre   (código de barras o interno · 3*código = 3 unidades · 3000*salame = $3000)">
         <button class="btn primario">Agregar</button>
       </form>
       ${res}
@@ -343,7 +393,7 @@ VISTAS.vender = () => {
     </aside>
   </section>`;
 };
-DESPUES.vender = enfocarEscaner;
+DESPUES.vender = () => { enfocarEscaner(); activarDesplegable((p, n, ex) => agregarAlCarrito(p, n, ex)); };
 
 function agregarAlCarrito(p, n = 1, explicito = false) {
   if (p.porPrecio) return explicito ? agregarPorImporte(p, n) : pedirImporte(p);
@@ -570,15 +620,15 @@ VISTAS.productos = () => {
       <div class="kpi ${bajo ? 'alerta' : 'ok'}"><div class="label">En o bajo el mínimo</div><div class="valor">${bajo}</div></div>
       <div class="kpi"><div class="label">Stock valorizado a costo</div><div class="valor">${plata(valor)}</div></div>
     </div>
-    <form data-form="buscarProd" class="escaner"><input id="scan" value="${esc(filtroProd)}" autocomplete="off" placeholder="Código o nombre…" data-cambio="filtroProd"><button class="btn">Buscar</button></form>
+    <form data-form="buscarProd" class="escaner"><input id="scan" value="${esc(filtroProd)}" autocomplete="off" placeholder="Código de barras, código interno o nombre…" data-cambio="filtroProd"><button class="btn">Buscar</button></form>
     <div class="tabla-caja"><table>
-      <thead><tr><th>Código</th><th>Producto</th><th>Rubro</th><th>Proveedor</th><th class="num">Costo</th><th class="num">Precio</th><th class="num">Margen</th><th class="num">Stock</th><th class="num">Mín.</th></tr></thead>
+      <thead><tr><th>Interno</th><th>Código de barras</th><th>Producto</th><th>Rubro</th><th>Proveedor</th><th class="num">Costo</th><th class="num">Precio</th><th class="num">Margen</th><th class="num">Stock</th><th class="num">Mín.</th></tr></thead>
       <tbody>${lst.map(p => {
         const margen = p.costo > 0 ? ((p.precio / p.costo - 1) * 100) : null;
         const st = stk(p);
         const chip = st <= 0 ? 'peligro' : st <= (p.minimo || 0) ? 'alerta' : '';
         return `<tr class="clic" data-acc="editarProducto" data-id="${esc(p.id)}">
-          <td class="mono">${esc(p.codigo)}</td><td><b>${esc(p.nombre)}</b>${p.porPrecio ? ' <span class="chip info">por importe</span>' : ''}</td><td>${esc(p.rubro || '')}</td><td>${esc(p.proveedor || '')}</td>
+          <td class="mono"><b>${esc(p.interno || '')}</b></td><td class="mono">${esc(p.codigo)}</td><td><b>${esc(p.nombre)}</b>${p.porPrecio ? ' <span class="chip info">por importe</span>' : ''}</td><td>${esc(p.rubro || '')}</td><td>${esc(p.proveedor || '')}</td>
           <td class="num">${plata(p.costo)}</td><td class="num">${plata(p.precio)}${p.unidad === 'kg' ? '<span class="suave">/kg</span>' : ''}</td><td class="num">${margen === null ? '—' : margen.toFixed(0) + ' %'}</td>
           <td class="num">${chip ? `<span class="chip ${chip}">${cant(st)}</span>` : cant(st)}${p.unidad === 'kg' ? ' <span class="suave">kg</span>' : ''}</td><td class="num">${cant(p.minimo || 0)}</td></tr>`;
       }).join('') || `<tr><td colspan="9" class="vacio">${filtroProd ? 'Nada coincide con la búsqueda' : 'Todavía no cargaste productos'}</td></tr>`}</tbody>
@@ -605,6 +655,7 @@ function formProducto(p, alGuardar) {
   abrirModal(`<h2>${nuevo ? 'Nuevo producto' : 'Editar producto'}</h2>
     <form id="form-prod" class="campos">
       <label class="campo"><span>Código de barras</span><input name="codigo" value="${esc(p.codigo || '')}" ${p.codigo ? '' : 'autofocus'} autocomplete="off" placeholder="Pasalo por el lector"></label>
+      <label class="campo"><span>Código interno</span><input name="interno" value="${esc(p.interno ?? (nuevo ? siguienteInterno() : ''))}" autocomplete="off" placeholder="Ej. 15"></label>
       <label class="campo"><span>Nombre</span><input name="nombre" value="${esc(p.nombre || '')}" required ${p.codigo && nuevo ? 'autofocus' : ''}></label>
       <label class="campo"><span>Rubro</span><input name="rubro" list="dl-rubros" value="${esc(p.rubro || '')}"></label>
       <label class="campo"><span>Proveedor</span><input name="proveedor" list="dl-prov" value="${esc(p.proveedor || '')}"></label>
@@ -639,7 +690,12 @@ function formProducto(p, alGuardar) {
       const codigo = d.codigo.trim();
       const otro = codigo && S.productos.find(x => x.activo !== false && x.codigo === codigo && x.id !== p.id);
       if (otro) return aviso('Ese código ya es de "' + otro.nombre + '"', true);
-      const q = { ...p, id: p.id || uid(), codigo, nombre: d.nombre.trim(), rubro: d.rubro.trim(), proveedor: d.proveedor.trim(), unidad: d.unidad, porPrecio: !!d.porPrecio,
+      const interno = (d.interno || '').trim();
+      const otroI = interno && S.productos.find(x => x.activo !== false && x.id !== p.id && String(x.interno || '').toLowerCase() === interno.toLowerCase());
+      if (otroI) return aviso('El código interno ' + interno + ' ya es de "' + otroI.nombre + '"', true);
+      const choca = interno && S.productos.find(x => x.activo !== false && x.id !== p.id && x.codigo === interno);
+      if (choca) return aviso('El código interno ' + interno + ' es igual al código de barras de "' + choca.nombre + '"', true);
+      const q = { ...p, id: p.id || uid(), codigo, interno, nombre: d.nombre.trim(), rubro: d.rubro.trim(), proveedor: d.proveedor.trim(), unidad: d.unidad, porPrecio: !!d.porPrecio,
         costo: r2(numero(d.costo)), precio: r2(numero(d.precio)), minimo: r3(numero(d.minimo)), bulto: Math.max(1, Math.round(numero(d.bulto)) || 1), activo: true };
       if (nuevo) q.creado = new Date().toISOString();
       const cambios = [['productos', q]];
@@ -656,7 +712,7 @@ function formProducto(p, alGuardar) {
 ACC.importarCSV = () => {
   abrirModal(`<h2>Importar productos</h2>
     <p>Desde Excel: <b>Guardar como → CSV</b>. La primera fila tiene que tener los títulos. Columnas que reconoce:</p>
-    <p class="mono chico">codigo · nombre · precio · costo · stock · minimo · proveedor · rubro · bulto</p>
+    <p class="mono chico">codigo · interno · nombre · precio · costo · stock · minimo · proveedor · rubro · bulto</p>
     <p class="suave">Si el código ya existe, actualiza ese producto. Las columnas que no estén se dejan como están.</p>
     <input type="file" id="archivo-csv" accept=".csv,.txt">
     <div class="acciones"><button class="btn fantasma" data-acc="cerrarModal">Cerrar</button></div>`, m => {
@@ -688,7 +744,7 @@ async function importarCSV(txt) {
   const filas = partirCSV(txt);
   if (filas.length < 2) throw new Error('El archivo no tiene filas');
   const cab = filas[0].map(h => normal(h).replace(/[^a-z]/g, ''));
-  const alias = { codigo: ['codigo', 'cod', 'codigodebarras', 'ean', 'barras'], nombre: ['nombre', 'descripcion', 'producto', 'articulo'], precio: ['precio', 'precioventa', 'venta', 'pvp'], costo: ['costo', 'preciocosto', 'compra'], stock: ['stock', 'cantidad', 'existencia'], minimo: ['minimo', 'stockminimo', 'min'], proveedor: ['proveedor', 'prov'], rubro: ['rubro', 'categoria', 'familia'], bulto: ['bulto', 'unidadesporbulto', 'uxb'] };
+  const alias = { codigo: ['codigo', 'cod', 'codigodebarras', 'ean', 'barras'], interno: ['interno', 'codigointerno', 'codint', 'plu', 'sku'], nombre: ['nombre', 'descripcion', 'producto', 'articulo'], precio: ['precio', 'precioventa', 'venta', 'pvp'], costo: ['costo', 'preciocosto', 'compra'], stock: ['stock', 'cantidad', 'existencia'], minimo: ['minimo', 'stockminimo', 'min'], proveedor: ['proveedor', 'prov'], rubro: ['rubro', 'categoria', 'familia'], bulto: ['bulto', 'unidadesporbulto', 'uxb'] };
   const col = {};
   for (const [k, al] of Object.entries(alias)) { const i = cab.findIndex(h => al.includes(h)); if (i >= 0) col[k] = i; }
   if (col.nombre === undefined && col.codigo === undefined) throw new Error('No encontré columnas "codigo" ni "nombre" en la primera fila');
@@ -697,11 +753,12 @@ async function importarCSV(txt) {
   const vistos = new Map();
   for (const f of filas.slice(1)) {
     const v = k => col[k] === undefined ? undefined : (f[col[k]] ?? '').trim();
-    const codigo = v('codigo') || '';
-    const existente = codigo ? (vistos.get(codigo) || prodPorCodigo(codigo)) : null;
+    const codigo = v('codigo') || '', interno = v('interno') || '';
+    const existente = (codigo ? (vistos.get(codigo) || prodPorCodigo(codigo)) : null) || (interno ? (vistos.get('#' + interno) || prodPorCodigo(interno)) : null);
     if (!existente && !v('nombre')) continue;
     const q = existente ? { ...existente } : { id: uid(), codigo, nombre: '', rubro: '', proveedor: '', costo: 0, precio: 0, minimo: 0, bulto: 1, unidad: 'u', activo: true, creado: ahora };
     if (v('nombre')) q.nombre = v('nombre');
+    if (interno) q.interno = interno;
     for (const k of ['rubro', 'proveedor']) if (v(k) !== undefined) q[k] = v(k);
     for (const k of ['costo', 'precio']) if (v(k)) q[k] = r2(numero(v(k)));
     if (v('minimo')) q.minimo = r3(numero(v('minimo')));
@@ -713,6 +770,7 @@ async function importarCSV(txt) {
       if (dif) cambios.push(['movimientos', mov(q.id, existente ? 'ajuste' : 'inicial', dif, 'Importación CSV')]);
     }
     if (codigo) vistos.set(codigo, q);
+    if (interno) vistos.set('#' + interno, q);
     if (existente) actualizados++; else nuevos++;
   }
   for (let i = 0; i < cambios.length; i += 400) await guardar(cambios.slice(i, i + 400));
@@ -736,7 +794,7 @@ VISTAS.ingreso = () => {
     <div class="tabla-caja"><table>
       <thead><tr><th>Producto</th><th class="num">Stock hoy</th><th class="num">Cantidad</th>${d ? '<th class="num">Costo unit.</th><th class="num">Subtotal</th>' : ''}<th></th></tr></thead>
       <tbody>${ingreso.lineas.map((l, i) => { const p = prodPorId(l.productoId); return `<tr>
-        <td><b>${esc(p.nombre)}</b><div class="suave mono chico">${esc(p.codigo)}</div></td>
+        <td><b>${esc(p.nombre)}</b><div class="suave mono chico">${esc(codTxt(p))}</div></td>
         <td class="num">${cant(stk(p))}</td>
         <td class="num"><input class="cant-in" type="number" step="any" min="0" value="${l.cant}" data-cambio="ingCant" data-i="${i}"> <span class="suave">${unidadTxt(p)}</span></td>
         ${d ? `<td class="num"><input class="cant-in ancho-imp" type="number" step="0.01" min="0" value="${l.costo}" data-cambio="ingCosto" data-i="${i}"></td><td class="num">${plata(l.cant * l.costo)}</td>` : ''}
@@ -748,7 +806,7 @@ VISTAS.ingreso = () => {
       <button class="btn acento" data-acc="ingConfirmar" ${ingreso.lineas.length ? '' : 'disabled'}>Confirmar ingreso</button>
     </div>`;
 };
-DESPUES.ingreso = enfocarEscaner;
+DESPUES.ingreso = () => { enfocarEscaner(); activarDesplegable((p, n) => agregarIngreso(p, n)); };
 function agregarIngreso(p, n) {
   const l = ingreso.lineas.find(x => x.productoId === p.id);
   if (l) { l.cant = r3(l.cant + n); ingreso.lineas.push(ingreso.lineas.splice(ingreso.lineas.indexOf(l), 1)[0]); }
@@ -764,7 +822,7 @@ FORMS.escanearIngreso = () => {
   const enc = buscarProductos(t);
   if (enc.length === 1) return agregarIngreso(enc[0], n);
   if (enc.length > 1) {
-    return abrirModal(`<h2>¿Cuál?</h2><div class="resultados">${enc.map(x => `<button class="btn resultado" data-id="${esc(x.id)}"><span><b>${esc(x.nombre)}</b> <span class="suave mono">${esc(x.codigo)}</span></span></button>`).join('')}</div>
+    return abrirModal(`<h2>¿Cuál?</h2><div class="resultados">${enc.map(x => `<button class="btn resultado" data-id="${esc(x.id)}"><span><b>${esc(x.nombre)}</b> <span class="suave mono">${esc(codTxt(x))}</span></span></button>`).join('')}</div>
       <div class="acciones"><button class="btn fantasma" data-acc="cerrarModal">Cancelar</button></div>`,
       m => m.querySelectorAll('[data-id]').forEach(b => b.onclick = () => { cerrarModal(); agregarIngreso(prodPorId(b.dataset.id), n); }));
   }
@@ -847,7 +905,7 @@ VISTAS.sugerido = () => {
       <tbody>${filas.map(r => {
         const ds = r.diasStock;
         const chip = r.st <= 0 ? '<span class="chip peligro">sin stock</span>' : ds === null ? '<span class="chip neutro">bajo mínimo</span>' : `<span class="chip ${ds < 2 ? 'peligro' : ds < dc ? 'alerta' : 'ok'}">${ds.toFixed(1).replace('.', ',')} días</span>`;
-        return `<tr><td><b>${esc(r.p.nombre)}</b><div class="suave mono chico">${esc(r.p.codigo)}</div></td><td>${esc(r.p.proveedor || '—')}</td>
+        return `<tr><td><b>${esc(r.p.nombre)}</b><div class="suave mono chico">${esc(codTxt(r.p))}</div></td><td>${esc(r.p.proveedor || '—')}</td>
           <td class="num">${cant(r.st)}</td><td class="num">${cant(r.vend)}</td><td class="num">${r.prom.toFixed(1).replace('.', ',')}</td><td class="num">${chip}</td>
           <td class="num"><b>${cant(r.sug)}</b> <span class="suave">${unidadTxt(r.p)}</span>${(r.p.bulto || 1) > 1 ? `<div class="suave chico">${bultosTxt(r)}</div>` : ''}</td><td class="num">${plata(r.importe)}</td></tr>`;
       }).join('') || '<tr><td colspan="8" class="vacio">No hay nada para pedir con estos parámetros</td></tr>'}</tbody>
@@ -1174,8 +1232,9 @@ ACC.demo = async () => {
   ];
   const ahora = new Date().toISOString();
   const cambios = [], prods = [];
+  let nInt = 0;
   for (const [codigo, nombre, rubro, proveedor, costo, precio, stock, bulto, unidad] of base) {
-    const p = { id: uid(), codigo, nombre, rubro, proveedor, costo, precio, minimo: unidad === 'kg' ? 2 : Math.ceil(stock / 4), bulto, unidad: unidad || 'u', porPrecio: unidad === 'kg', activo: true, creado: ahora };
+    const p = { id: uid(), codigo, interno: String(++nInt), nombre, rubro, proveedor, costo, precio, minimo: unidad === 'kg' ? 2 : Math.ceil(stock / 4), bulto, unidad: unidad || 'u', porPrecio: unidad === 'kg', activo: true, creado: ahora };
     prods.push(p); cambios.push(['productos', p]);
     cambios.push(['movimientos', Object.assign(mov(p.id, 'inicial', stock * 3, 'Stock inicial (prueba)'), { fecha: new Date(Date.now() - 31 * 864e5).toISOString() })]);
   }

@@ -109,7 +109,11 @@ tfoot td { font-weight: 700; background: #fbfaf7; border-top: 1px solid var(--li
 
 /* Vender */
 .vender { display: grid; grid-template-columns: 1fr 340px; gap: 16px; align-items: start; }
-.escaner { display: flex; gap: 8px; margin-bottom: 12px; }
+.escaner { display: flex; gap: 8px; margin-bottom: 12px; position: relative; }
+.desplegable { position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 30; background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 32px rgba(23,53,47,.18); max-height: 360px; overflow-y: auto; padding: 4px; }
+.desplegable .opcion { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 8px; cursor: pointer; }
+.desplegable .opcion:hover { background: var(--paper); }
+.desplegable .opcion.sel { background: #fbf0d4; box-shadow: inset 3px 0 0 var(--accent); }
 .escaner input { font-size: 18px; min-height: 56px; font-family: var(--mono); }
 .escaner .btn { min-height: 56px; }
 .resultados { display: grid; gap: 6px; margin-bottom: 12px; }

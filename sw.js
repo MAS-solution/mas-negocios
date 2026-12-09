@@ -1,5 +1,5 @@
 // MAS Negocios — permite abrir la app sin internet. Siempre intenta la versión nueva; si no hay red, usa la guardada.
-const CACHE = 'mas-negocios-v1';
+const CACHE = 'mas-negocios-v2';
 const BASE = ['./', 'index.html', 'app.js', 'estilos.css', 'manifest.webmanifest', 'icono-192.png', 'fonts/jetbrains-mono-latin.woff2',
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(BASE)).then(() => self.skipWaiting())); });
