@@ -154,3 +154,31 @@ tfoot td { font-weight: 700; background: #fbfaf7; border-top: 1px solid var(--li
   #imprimir td, #imprimir th { border-bottom: 1px solid #bbb; padding: 4px 6px; }
   #imprimir h1 { font-size: 18px; }
 }
+
+/* ---- v2: entrada, nube, ticket, por importe ---- */
+.entrada { min-height: 100vh; display: grid; place-items: center; padding: 20px; background: var(--paper); }
+.entrada-caja { width: min(440px, 100%); padding: 28px; text-align: center; }
+.entrada-caja h1 { margin-top: 18px; }
+.entrada-caja .btn.grande { margin-top: 10px; }
+.marca-grande { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 20px; }
+.marca-grande .marca-m { width: 40px; height: 40px; font-size: 22px; background: var(--accent); color: var(--ink); border-radius: 50%; display: grid; place-items: center; }
+.err { color: var(--bad); min-height: 20px; font-weight: 600; margin: 6px 0; }
+.gbtn { display: flex; justify-content: center; min-height: 44px; margin: 8px 0; }
+.lista-terminos { text-align: left; line-height: 1.5; padding-left: 20px; }
+.contacto { text-align: center; font-size: 14px; margin: 6px 0 10px; }
+.centro { text-align: center; }
+.chico { font-size: 12px; }
+.chip-sync, .usuario-chip { font-family: var(--mono); font-size: 11px; padding: 4px 10px; border-radius: 100px; font-weight: 700; white-space: nowrap; }
+.chip-sync.ok { background: rgba(255,255,255,.1); color: #b9cdc6; }
+.chip-sync.pend { background: var(--accent-tint); color: var(--accent-text); }
+.chip-sync.mal { background: var(--bad-bg); color: var(--bad); }
+.chip-sync.prueba { background: var(--info-bg); color: var(--info); }
+.usuario-chip { color: #dfe8e4; border: 1px solid rgba(255,255,255,.22); }
+.campo.check { grid-template-columns: auto 1fr; align-items: start; gap: 10px; background: var(--accent-tint); border-radius: 10px; padding: 10px 12px; }
+.campo.check input { width: 20px; min-height: 20px; height: 20px; margin-top: 2px; accent-color: var(--ink); }
+.campo.check > span { text-transform: none; letter-spacing: 0; font-size: 14px; color: var(--ink); }
+.campo.check small { display: block; font-weight: 400; color: var(--ink-soft); margin-top: 2px; }
+.ancho-imp { width: 120px; }
+.input-grande { font-size: 22px; min-height: 56px; }
+.ajustes { grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); align-items: start; }
+.marco-ticket { position: fixed; right: 0; bottom: 0; width: 0; height: 0; border: 0; visibility: hidden; }

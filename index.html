@@ -3,24 +3,34 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; font-src 'self'; img-src 'self' data: https://*.googleusercontent.com https://*.gstatic.com; connect-src 'self' https://*.supabase.co https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/ https://accounts.google.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>MAS Negocios</title>
+<meta name="theme-color" content="#17352f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icono-192.png">
 <link rel="stylesheet" href="estilos.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o" crossorigin="anonymous"></script>
 </head>
 <body>
-<header class="barra">
-  <div class="marca"><span class="marca-m">M</span><span class="marca-txt">MAS Negocios</span></div>
-  <nav class="menu" id="menu">
-    <a href="#vender" data-ruta="vender">Vender</a>
-    <a href="#productos" data-ruta="productos">Productos</a>
-    <a href="#ingreso" data-ruta="ingreso">Ingreso</a>
-    <a href="#sugerido" data-ruta="sugerido">Sugerido</a>
-    <a href="#caja" data-ruta="caja">Caja</a>
-    <a href="#ventas" data-ruta="ventas">Ventas</a>
-    <a href="#ajustes" data-ruta="ajustes">Ajustes</a>
-  </nav>
-  <span class="chip-caja" id="chip-caja"></span>
-</header>
-<main id="vista"></main>
+<div id="entrada" class="entrada"><div class="entrada-caja card" id="entrada-caja"><div class="marca-grande"><span class="marca-m">M</span><span>MAS Negocios</span></div><p class="sub">Cargando…</p></div></div>
+<div id="app" hidden>
+  <header class="barra">
+    <div class="marca"><span class="marca-m">M</span><span class="marca-txt">MAS Negocios</span></div>
+    <nav class="menu" id="menu">
+      <a href="#vender" data-ruta="vender">Vender</a>
+      <a href="#productos" data-ruta="productos">Productos</a>
+      <a href="#ingreso" data-ruta="ingreso">Ingreso</a>
+      <a href="#sugerido" data-ruta="sugerido">Sugerido</a>
+      <a href="#caja" data-ruta="caja">Caja</a>
+      <a href="#ventas" data-ruta="ventas">Ventas</a>
+      <a href="#ajustes" data-ruta="ajustes">Ajustes</a>
+    </nav>
+    <span class="chip-sync" id="chip-sync"></span>
+    <span class="chip-caja" id="chip-caja"></span>
+    <span class="usuario-chip" id="usuario-chip"></span>
+  </header>
+  <main id="vista"></main>
+</div>
 <div id="modal" class="modal-fondo" hidden><div class="modal" id="modal-caja"></div></div>
 <div id="aviso" class="aviso" hidden></div>
 <div id="imprimir"></div>
